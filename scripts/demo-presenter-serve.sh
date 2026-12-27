@@ -13,19 +13,22 @@ HTTP_PORT="${DEMO_HTTP_PORT:-8765}"
 PROXY_PORT="${DEMO_PROXY_PORT:-8766}"
 
 CHECK_ONLY=false
+FREE_PORTS=true
 PIDS=()
 
 usage() {
   cat <<EOF
-Usage: $0 [--check-only]
+Usage: $0 [--check-only] [--no-free-ports]
 
   Start the live companion UI (port ${HTTP_PORT}) and observability proxy (${PROXY_PORT}).
 
   Runs a light cluster preflight (oc, openshell, sandbox + gateway pods) before binding ports.
+  By default, stops any process still listening on ${HTTP_PORT}/${PROXY_PORT} (stale prior runs).
 
 Options:
-  --check-only   Run preflight and port checks only; do not start servers.
-  -h, --help     Show this help.
+  --check-only      Run preflight and port checks only; do not start servers.
+  --no-free-ports   Fail if a port is in use instead of stopping the listener.
+  -h, --help        Show this help.
 
 Environment:
   DEMO_HTTP_PORT   Static UI port (default: 8765)
@@ -38,6 +41,10 @@ parse_args() {
     case "$1" in
       --check-only)
         CHECK_ONLY=true
+        shift
+        ;;
+      --no-free-ports)
+        FREE_PORTS=false
         shift
         ;;
       -h|--help)
@@ -69,16 +76,62 @@ port_in_use() {
   lsof -nP -iTCP:"${port}" -sTCP:LISTEN >/dev/null 2>&1
 }
 
-check_port_free() {
+listening_pids() {
   local port="$1"
+  lsof -nP -tiTCP:"${port}" -sTCP:LISTEN 2>/dev/null | sort -u | tr '\n' ' ' | sed 's/[[:space:]]*$//' || true
+}
+
+# Stop leftover listeners from a previous presenter run (python http.server / proxy).
+free_port() {
+  local port="$1"
+  local pids attempt
+  pids="$(listening_pids "$port")"
+  [[ -n "$pids" ]] || return 0
+
+  info "Port ${port} in use (PID: ${pids}) — stopping stale listener(s)"
+  # shellcheck disable=SC2086
+  kill $pids 2>/dev/null || true
+
+  for attempt in $(seq 1 20); do
+    if ! port_in_use "$port"; then
+      pass "port ${port} freed"
+      return 0
+    fi
+    sleep 0.25
+  done
+
+  warn "Port ${port} still busy after SIGTERM — sending SIGKILL"
+  pids="$(listening_pids "$port")"
+  if [[ -n "$pids" ]]; then
+    # shellcheck disable=SC2086
+    kill -9 $pids 2>/dev/null || true
+  fi
+  sleep 0.5
   if port_in_use "$port"; then
-    local pids
-    pids="$(lsof -ti ":${port}" 2>/dev/null | tr '\n' ' ' | sed 's/[[:space:]]*$//' || true)"
-    error "Port ${port} is already in use${pids:+ (PID: ${pids})}"
-    echo "    Free it with: lsof -ti :${port} | xargs kill" >&2
+    error "Could not free port ${port} (PID: $(listening_pids "$port"))"
     return 1
   fi
-  pass "port ${port} is free"
+  pass "port ${port} freed"
+}
+
+ensure_port_free() {
+  local port="$1"
+  if ! port_in_use "$port"; then
+    pass "port ${port} is free"
+    return 0
+  fi
+
+  local pids
+  pids="$(listening_pids "$port")"
+
+  if [[ "$FREE_PORTS" != "true" ]]; then
+    error "Port ${port} is already in use${pids:+ (PID: ${pids})}"
+    echo "    Free it with: lsof -tiTCP:${port} -sTCP:LISTEN | xargs kill" >&2
+    echo "    Or re-run without --no-free-ports to stop stale listeners automatically." >&2
+    return 1
+  fi
+
+  free_port "$port"
 }
 
 run_preflight() {
@@ -114,8 +167,11 @@ run_preflight() {
 
 check_ports() {
   step "Preflight: local ports"
-  check_port_free "$HTTP_PORT" || return 1
-  check_port_free "$PROXY_PORT" || return 1
+  if [[ "$FREE_PORTS" == "true" ]]; then
+    info "Stale listeners on ${HTTP_PORT}/${PROXY_PORT} will be stopped if present"
+  fi
+  ensure_port_free "$HTTP_PORT" || return 1
+  ensure_port_free "$PROXY_PORT" || return 1
 }
 
 wait_for_health() {

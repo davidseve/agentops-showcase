@@ -15,7 +15,7 @@ Split screen: **OpenClaw Control UI** (primary) + **[v5/live.html](v5/live.html)
 ./scripts/demo-presenter-serve.sh --check-only
 ```
 
-Requires logged-in `oc` and `openshell`. Fails fast if ports `8765`/`8766` are already in use (free with `lsof -ti :8765 | xargs kill`).
+Requires logged-in `oc` and `openshell`. Stops stale listeners on `8765`/`8766` before binding (pass `--no-free-ports` to fail instead).
 
 **v5 step nav:** step **0 Overall Demo** embeds the full stack map in-card; steps **A–D** (C/D split into before/after) mount in-card FlowStory canvas maps, copy-paste prompts, on-screen instructions, YAML diff panels on Change 1/2, cluster observability, and script runner on C-after / D-after.
 

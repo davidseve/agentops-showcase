@@ -46,7 +46,7 @@ Open panels (preflight + UI + observability proxy):
 
 Log troubleshooting per scenario: [`docs/demo/demo-scenario-logs.md`](demo/demo-scenario-logs.md).
 
-If ports are in use: `lsof -ti :8765 | xargs kill` (or `:8766`).
+Stale listeners on `:8765`/`:8766` are stopped automatically; use `--no-free-ports` to fail instead.
 
 ---
 

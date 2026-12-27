@@ -76,7 +76,7 @@ The script prints URLs when ready:
 - Live companion (v5, recommended): `http://127.0.0.1:8765/demo/v5/live.html`
 - Launcher: `http://127.0.0.1:8765/demo/index.html`
 
-If port `8765` or `8766` is already in use: `lsof -ti :8765 | xargs kill` (or `:8766`).
+Stale listeners on `:8765`/`:8766` are stopped automatically by `demo-presenter-serve.sh` (use `--no-free-ports` to fail instead).
 
 ### 4. Open Control UI
 
