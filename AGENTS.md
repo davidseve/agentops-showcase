@@ -126,6 +126,7 @@ Project-level skills live in `.cursor/skills/`. Use them when the task matches t
 | `openshell-local-cleanup` | Uninstall local OpenShell stack on macOS/Linux |
 | `openshell-cluster-install` | Deploy OpenShell gateway on OpenShift via `make -C deploy deploy-openshell` |
 | `openshell-cluster-cleanup` | Remove OpenShell Helm release from OpenShift |
+| `openshell-version-pin` | Upgrade / downgrade / pin OpenShell CLI + Helm chart so versions match — see [openshell-installation.md § Version upgrade / downgrade](docs/openshell-installation.md#version-upgrade--downgrade-cli--cluster) |
 | `guardrails-cluster-install` | Deploy/validate/undeploy NeMo Guardrails (TrustyAI) — see [nemo-guardrails-installation.md](docs/nemo-guardrails-installation.md) |
 | `launch-openclaw` | Launch OpenClaw in sandbox — demo v1 uses `config/openshell/default.yaml` (MLflow-only egress) |
 

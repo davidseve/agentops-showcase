@@ -15,6 +15,7 @@
 - [x] Fix cleanup order (DSCI before operator) and add cleanup validation (`make validate-cleanup`)
 - [x] Document cluster bootstrap (RHOAI platform deploy) — see [cluster-bootstrap.md](cluster-bootstrap.md)
 - [x] Document OpenShell local install (macOS and Linux) — see [openshell-installation.md](openshell-installation.md)
+- [x] Document OpenShell CLI/cluster version upgrade and downgrade (manual + skill) — see [openshell-installation.md § Version upgrade / downgrade](openshell-installation.md#version-upgrade--downgrade-cli--cluster), skill `openshell-version-pin`
 - [x] Add `scripts/install-openshell.sh` — one-command local stack installer (macOS and Linux)
 - [x] Add `scripts/uninstall-openshell.sh` — remove local OpenShell stack (macOS and Linux)
 - [x] Validate OpenShell deployment method and constraints on target cluster — see [openshell-installation.md § OpenShift](openshell-installation.md#openshift--rhoai-cluster-deployment) (chart `0.0.83`, TLS + certgen hook on OCP; post-install mTLS sync via `make openshell-sync-mtls`)

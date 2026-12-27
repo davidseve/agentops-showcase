@@ -18,7 +18,7 @@ Do **not** run `brew install openshell` directly — OpenShell is not in Homebre
 | User intent | Action |
 |---|---|
 | Install OpenShell on my Mac/laptop | Run `scripts/install-openshell.sh` |
-| Pin a version | Set `OPENSHELL_VERSION` |
+| Pin or switch a version (CLI ↔ gateway) | Use **`openshell-version-pin`** (or set `OPENSHELL_VERSION`) |
 | Use Docker instead of Podman | Set `OPENSHELL_DRIVER=docker SKIP_PODMAN=1` |
 | Preview changes | Run with `--dry-run` |
 | Verify install | Run `openshell status` |
@@ -69,6 +69,7 @@ openshell sandbox list
 
 ## Related
 
+- Version pin / upgrade / downgrade: `openshell-version-pin` skill
 - Local uninstall: `openshell-local-cleanup` skill
 - Cluster install: `openshell-cluster-install` skill
 - Full guide: [docs/openshell-installation.md](../../../docs/openshell-installation.md)

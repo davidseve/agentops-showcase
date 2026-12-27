@@ -6,6 +6,7 @@ This guide documents how to install [NVIDIA OpenShell](https://github.com/NVIDIA
 |---|---|---|
 | **macOS / Linux workstation** | Local dev, CLI, Podman sandboxes | [Local install](#install) |
 | **OpenShift / RHOAI cluster** | Demo gateway on OCP with Kubernetes driver | [OpenShift cluster deployment](#openshift--rhoai-cluster-deployment) |
+| **Version pin / switch** | Upgrade or downgrade CLI and/or Helm chart | [Version upgrade / downgrade](#version-upgrade--downgrade-cli--cluster) |
 
 OpenShell provides sandboxed, zero-trust execution for AI agents.
 
@@ -76,6 +77,7 @@ Three ways to install or remove the local OpenShell stack, from easiest to most 
 | `openshell-local-cleanup` | [`.cursor/skills/openshell-local-cleanup/`](../.cursor/skills/openshell-local-cleanup/SKILL.md) | Remove local OpenShell (CLI, gateway, config) |
 | `openshell-cluster-install` | [`.cursor/skills/openshell-cluster-install/`](../.cursor/skills/openshell-cluster-install/SKILL.md) | Deploy OpenShell gateway on OpenShift |
 | `openshell-cluster-cleanup` | [`.cursor/skills/openshell-cluster-cleanup/`](../.cursor/skills/openshell-cluster-cleanup/SKILL.md) | Uninstall OpenShell from OpenShift |
+| `openshell-version-pin` | [`.cursor/skills/openshell-version-pin/`](../.cursor/skills/openshell-version-pin/SKILL.md) | Upgrade, downgrade, or pin CLI + cluster chart so versions match |
 
 **Example prompts (local):**
 
@@ -617,11 +619,113 @@ Expected: `Status: Connected`.
 | Artifact | Pinned value |
 |---|---|
 | Wrapper chart | `agentops-openshell:0.3.0` (`deploy/helm/openshell/`) |
-| Upstream OCI chart | `oci://ghcr.io/nvidia/openshell` chart `helm-chart:0.0.83` — `Chart.yaml` `dependencies[].version` + `Chart.lock` |
+| Upstream OCI chart | `oci://ghcr.io/nvidia/openshell` chart `helm-chart:0.0.83` (`Chart.yaml` `dependencies[].version` + `Chart.lock`) |
 | Agent Sandbox Operator | channel `preview-0.9`, CSV `agent-sandbox-operator.v0.9.0` (`deploy/helm/operators/values.yaml`) |
 | UI proxy chart | `openclaw-ui-proxy:0.1.0` (`deploy/helm/openclaw-ui-proxy/`) |
+| Workstation CLI (demo `main`) | **0.0.83** (must match gateway; see [Version upgrade / downgrade](#version-upgrade--downgrade-cli--cluster)) |
 
 Bump versions deliberately and re-test on the target cluster before updating manifests ([ADR-0006](adr/0006-explicit-version-pinning.md)).
+
+## Version upgrade / downgrade (CLI + cluster)
+
+Use this section when Cursor skills are **not** available, or when you prefer a terminal-only procedure. With skills, use `openshell-version-pin`.
+
+**Rule:** the workstation `openshell` CLI and the gateway it talks to must be on a compatible line. On demo `main`, that line is **0.0.83** for both CLI and the Helm chart. Mixing CLI **0.1.6** with gateway **0.0.83** breaks provider APIs (Protobuf decode errors, missing `openshell inference`, `provider profile 'openai' not found`). Validated 2026-11-12 / 2026-11-24.
+
+Official pin mechanism: set `OPENSHELL_VERSION` when running the [NVIDIA install script](https://docs.nvidia.com/openshell/latest/about/installation) (or this repo’s wrapper). Helm chart versions omit the leading `v` from release tags.
+
+### 1. Detect current versions
+
+```bash
+openshell -V
+type -a openshell
+# Prefer ~/.local/bin over Homebrew if both exist
+openshell status   # Connected + Version (gateway)
+```
+
+Cluster chart pin (source of truth):
+
+```bash
+grep -E 'version:|appVersion:' deploy/helm/openshell/Chart.yaml
+```
+
+### 2. Switch the workstation CLI (no skills)
+
+**Preferred:** reinstall with an explicit pin via the project script:
+
+```bash
+# Downgrade or pin to the demo-stable CLI
+OPENSHELL_VERSION=0.0.83 ./scripts/install-openshell.sh
+openshell -V   # expect 0.0.83
+
+# Upgrade only when you intentionally move the whole stack (not casual on main)
+# OPENSHELL_VERSION=0.1.6 ./scripts/install-openshell.sh
+```
+
+**Fast rollback** if you already keep versioned backups under `~/.local/bin/` (do not commit these binaries):
+
+```bash
+cp -f ~/.local/bin/openshell ~/.local/bin/openshell.0.1.6.bak   # name = current
+cp -f ~/.local/bin/openshell.0.0.83.bak ~/.local/bin/openshell
+chmod +x ~/.local/bin/openshell
+openshell -V
+```
+
+After any CLI change against the **cluster** gateway, re-register mTLS:
+
+```bash
+make -C deploy openshell-register-gateway
+openshell status   # Version must match the pin
+```
+
+Then re-launch OpenClaw if the sandbox was left mid-failure:
+
+```bash
+POLICY_FILE=config/openshell/default.yaml \
+INFERENCE_BACKEND=direct \
+APPS_DOMAIN=$(oc get ingress.config.openshift.io cluster -o jsonpath='{.spec.domain}') \
+make -C deploy launch-openclaw
+```
+
+### 3. Bump or downgrade the cluster gateway chart (no skills)
+
+1. Edit `deploy/helm/openshell/Chart.yaml`: set `dependencies[].version` and `appVersion` to the target chart version (example: `0.0.83`).
+2. Refresh the lockfile and chart tarball:
+
+```bash
+cd deploy/helm/openshell
+helm dependency update
+# Commit Chart.yaml + Chart.lock together
+```
+
+3. Redeploy (Makefile runs `helm dependency build` and waits for rollout):
+
+```bash
+APPS_DOMAIN=$(oc get ingress.config.openshift.io cluster -o jsonpath='{.spec.domain}') \
+  make -C deploy deploy-openshell
+make -C deploy validate-openshell
+```
+
+4. Align the workstation CLI to the same line (step 2).
+
+If the Route hostname is missing from the server cert after upgrade, certgen will **not** rotate an existing secret. Clean redeploy:
+
+```bash
+make -C deploy undeploy-openshell
+APPS_DOMAIN=... make -C deploy deploy-openshell
+APPS_DOMAIN=... make -C deploy deploy-openclaw-ui-proxy
+```
+
+### 4. Verify (no skills)
+
+```bash
+openshell -V
+openshell status
+make -C deploy validate-openshell
+VERIFY_PROFILE=demo ./scripts/verify.sh   # after launch-openclaw
+```
+
+On the **0.0.83** demo path, `openshell inference --help` must succeed. If it reports `unrecognized subcommand 'inference'`, the CLI is still on a 0.1.x line.
 
 ### Uninstall (cluster)
 
@@ -671,6 +775,7 @@ See [Sandbox Logging](https://docs.nvidia.com/openshell/observability/logging). 
 - [docs/AGENT-SANDBOX-AND-OPENSHELL.md](AGENT-SANDBOX-AND-OPENSHELL.md) — canonical architecture and `launch-openclaw.sh` procedure
 - [`.cursor/skills/openshell-cluster-install/`](../.cursor/skills/openshell-cluster-install/SKILL.md) — OpenShift deploy (agent skill)
 - [`.cursor/skills/openshell-cluster-cleanup/`](../.cursor/skills/openshell-cluster-cleanup/SKILL.md) — OpenShift uninstall
+- [`.cursor/skills/openshell-version-pin/`](../.cursor/skills/openshell-version-pin/SKILL.md): upgrade / downgrade / pin CLI + chart
 - [`deploy/helm/openshell/`](../deploy/helm/openshell/) — wrapper chart
 - [`deploy/Makefile`](../deploy/Makefile) — `deploy-openshell`, `deploy-openclaw-ui-proxy`, `validate-openshell`
 - [AGENTS.md](../AGENTS.md) — platform stack

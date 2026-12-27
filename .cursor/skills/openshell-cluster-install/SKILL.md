@@ -157,6 +157,7 @@ Follow global skill **`long-running-scripts`**. For this repo:
 ## Related
 
 - Demo v1 backstage: `demo-backstage-install`, `launch-openclaw` skills
+- Version pin / upgrade / downgrade: `openshell-version-pin` skill (CLI must match chart)
 - Cluster cleanup: `openshell-cluster-cleanup` skill, or `make -C deploy undeploy-openshell`
 - Local CLI install: `openshell-local-install` skill
 - Guide: [docs/openshell-installation.md](../../../docs/openshell-installation.md#openshift--rhoai-cluster-deployment)

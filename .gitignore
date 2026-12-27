@@ -19,6 +19,9 @@ venv/
 # IDE
 .vscode/
 .idea/
+
+# Cursor harness session state (local; not versioned)
+.cursor/state/
 *.swp
 *.swo
 

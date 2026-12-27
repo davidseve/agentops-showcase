@@ -28,11 +28,7 @@ Preflight only (cluster + ports, no servers started):
 ./scripts/demo-presenter-serve.sh --check-only
 ```
 
-The script checks `oc` login, `openshell`, sandbox pod (`openclaw-gw`), gateway pod (`openshell-0`), and that ports `8765`/`8766` are free before binding. If a port is in use:
-
-```bash
-lsof -ti :8765 | xargs kill   # or :8766
-```
+The script checks `oc` login, `openshell`, sandbox pod (`openclaw-gw`), gateway pod (`openshell-0`), then frees ports `8765`/`8766` if a prior run left them bound. Use `--no-free-ports` to fail instead of stopping listeners.
 
 Static UI only (no live logs/traces panel; skips cluster preflight):
 
